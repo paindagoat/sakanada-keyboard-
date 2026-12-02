@@ -1,0 +1,21 @@
+package com.sakanade.keyboard;
+import android.inputmethodservice.InputMethodService; import android.view.*; import android.view.inputmethod.*; import android.widget.*; import android.graphics.Color; import android.graphics.drawable.GradientDrawable; import android.text.InputType;
+public class Sakanade extends InputMethodService {
+ private StringBuilder raw=new StringBuilder(); private boolean shift=false,symbols=false,active=false,plain=false; private LinearLayout root; private TextView preview;
+ private static final String FROM="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?()[]{}<>_";
+ private static final String TO="ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz∀𐐒ƆᗡƎℲפHIſꓘ˥WNOԀΌᴚS⊥∩ΛMX⅄Z0ƖᄅƐㄣϛ9ㄥ86˙'¡¿)(][}{><‾";
+ private String flip(String s){StringBuilder out=new StringBuilder(); int[] map=TO.codePoints().toArray(); int[] in=s.codePoints().toArray(); for(int i=in.length-1;i>=0;i--){int n=FROM.indexOf(in[i]);out.appendCodePoint(n>=0&&n<map.length?map[n]:in[i]);}return out.toString();}
+ @Override public void onStartInput(EditorInfo e,boolean restarting){super.onStartInput(e,restarting);raw.setLength(0);active=false;int v=e.inputType&InputType.TYPE_MASK_VARIATION;plain=(e.inputType&InputType.TYPE_MASK_CLASS)==InputType.TYPE_CLASS_NUMBER||v==InputType.TYPE_TEXT_VARIATION_PASSWORD||v==InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||v==InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;refresh();}
+ @Override public View onCreateInputView(){root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff15121c);build();return root;}
+ private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+ private void build(){root.removeAllViews();preview=new TextView(this);preview.setTextColor(0xffd4baff);preview.setPadding(dp(12),dp(5),dp(8),dp(5));root.addView(preview);refresh();String[] rows=symbols?new String[]{"1234567890","@#$%&*()-","!?.,:;+/="}:new String[]{"qwertyuiop","asdfghjkl","zxcvbnm"};for(int i=0;i<rows.length;i++){LinearLayout r=row();if(i==2)key(r,"⇧",1,()->{shift=!shift;build();});for(char c:rows[i].toCharArray()){String s=String.valueOf(shift?Character.toUpperCase(c):c);key(r,s,1,()->type(s));}if(i==2)key(r,"⌫",1,()->back());}LinearLayout r=row();key(r,symbols?"ABC":"?123",1.4f,()->{symbols=!symbols;build();});key(r,"🌐",1,()->{finish();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker();});key(r,"Space",4,()->type(" "));key(r,"✓",1,()->finish());key(r,"↵",1,()->{finish();InputConnection c=getCurrentInputConnection();if(c!=null)c.commitText("\n",1);});}
+ private LinearLayout row(){LinearLayout r=new LinearLayout(this);root.addView(r);return r;}
+ private void key(LinearLayout r,String s,float w,Runnable action){TextView b=new TextView(this);b.setText(s);b.setGravity(17);b.setTextSize(19);b.setTextColor(Color.WHITE);GradientDrawable d=new GradientDrawable();d.setColor(0xff392b50);d.setCornerRadius(dp(7));b.setBackground(d);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),w);p.setMargins(dp(2),dp(3),dp(2),dp(3));r.addView(b,p);b.setOnClickListener(v->action.run());}
+ private void type(String s){InputConnection c=getCurrentInputConnection();if(c==null)return;if(plain){c.commitText(s,1);return;}raw.append(s);update();}
+ private void update(){InputConnection c=getCurrentInputConnection();if(c!=null){active=true;if(!c.setComposingText(flip(raw.toString()),1)){raw.setLength(0);active=false;}}refresh();}
+ private void back(){InputConnection c=getCurrentInputConnection();if(c==null)return;if(raw.length()>0){raw.deleteCharAt(raw.length()-1);update();}else c.deleteSurroundingTextInCodePoints(1,0);}
+ private void refresh(){if(preview!=null)preview.setText(plain?"SAKANADE • normal input":"SAKANADE • "+raw);}
+ private void finish(){InputConnection c=getCurrentInputConnection();if(c!=null)c.finishComposingText();raw.setLength(0);active=false;refresh();}
+ @Override public void onFinishInputView(boolean finishing){finish();super.onFinishInputView(finishing);}
+ @Override public void onUpdateSelection(int a,int b,int c,int d,int start,int end){super.onUpdateSelection(a,b,c,d,start,end);if(active&&end>=0&&(c!=end||d!=end))finish();}
+}
